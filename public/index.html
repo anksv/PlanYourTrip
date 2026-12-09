@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlanYourTrip</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>PlanYourTrip</h1>
+    <p>Tell us where and when; get a day-by-day plan ordered by opening hours and travel time.</p>
+  </header>
+
+  <main>
+    <form id="trip">
+      <fieldset>
+        <legend>Where</legend>
+        <label>Destination (city, country)
+          <input name="destination" required placeholder="Lisbon, Portugal" autocomplete="off">
+        </label>
+        <label>Hotel (name, address, or just the area)
+          <input name="hotel" required placeholder="Baixa" autocomplete="off">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>When</legend>
+        <div class="row">
+          <label>You arrive
+            <input name="arrivalAt" type="datetime-local" required>
+          </label>
+          <label>at
+            <select name="arrivalKind">
+              <option value="airport">Airport</option>
+              <option value="train">Train station</option>
+              <option value="bus">Bus station</option>
+            </select>
+          </label>
+        </div>
+        <label>Arrival airport / station <small>(optional, e.g. "LIS" or "Santa Apolónia")</small>
+          <input name="arrivalPlace" autocomplete="off">
+        </label>
+        <div class="row">
+          <label>You leave
+            <input name="departureAt" type="datetime-local" required>
+          </label>
+          <label>from
+            <select name="departureKind">
+              <option value="airport">Airport</option>
+              <option value="train">Train station</option>
+              <option value="bus">Bus station</option>
+            </select>
+          </label>
+        </div>
+        <label>Departure airport / station <small>(optional; blank = same kind as arrival)</small>
+          <input name="departurePlace" autocomplete="off">
+        </label>
+        <p class="hint" id="days-hint"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>What you like</legend>
+        <div id="prefs" class="chips"></div>
+        <label>Pace
+          <select name="pace">
+            <option value="relaxed">Relaxed — 10:00 to 18:00, up to 5 sights</option>
+            <option value="normal" selected>Normal — 09:00 to 19:00, up to 7 sights</option>
+            <option value="packed">Packed — 08:30 to 21:00, up to 10 sights</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <button type="submit">Plan my trip</button>
+      <p class="error" id="error" role="alert"></p>
+    </form>
+
+    <section id="result" hidden>
+      <div id="summary"></div>
+      <nav id="day-tabs" role="tablist"></nav>
+      <div class="split">
+        <ol id="timeline"></ol>
+        <div id="map"></div>
+      </div>
+      <div id="extras"></div>
+    </section>
+  </main>
+
+  <footer>
+    Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
+    Travel times are estimates; tap a leg's "Live directions" for the exact connection.
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/app.js"></script>
+</body>
+</html>

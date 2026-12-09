@@ -1,0 +1,13 @@
+{
+  "name": "planyourtrip",
+  "version": "0.1.0",
+  "description": "Plan a day-by-day city itinerary: sights ordered by opening hours and travel time, lunch stops, public transport, airport/station transfers",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

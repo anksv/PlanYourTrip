@@ -1,0 +1,84 @@
+:root {
+  --bg: #f6f7f9;
+  --card: #fff;
+  --ink: #1f2933;
+  --muted: #66727f;
+  --line: #e3e7ec;
+  --accent: #2563eb;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header, main, footer { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
+header h1 { margin: 24px 0 4px; }
+header p { margin: 0 0 20px; color: var(--muted); }
+footer { color: var(--muted); font-size: 13px; padding: 24px 20px 40px; }
+a { color: var(--accent); }
+
+form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+fieldset { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 16px; margin: 0; }
+legend { font-weight: 600; padding: 0 6px; }
+label { display: block; margin-top: 10px; font-size: 14px; }
+label small { color: var(--muted); }
+input, select {
+  display: block; width: 100%; margin-top: 4px; padding: 8px 10px;
+  border: 1px solid #cbd2d9; border-radius: 8px; font: inherit; background: #fff;
+}
+.row { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+.hint { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.chip input { width: auto; margin: 0; }
+.chip:has(input:checked) { background: #e8efff; border-color: var(--accent); }
+button[type=submit] {
+  grid-column: 1 / -1; justify-self: start; padding: 12px 24px; font: inherit; font-weight: 600;
+  color: #fff; background: var(--accent); border: 0; border-radius: 10px; cursor: pointer;
+}
+button[disabled] { opacity: 0.6; cursor: progress; }
+.error { grid-column: 1 / -1; color: #b91c1c; margin: 0; }
+
+#result { margin-top: 28px; }
+.muted { color: var(--muted); font-size: 13px; }
+.warn { background: #fff7ed; border: 1px solid #fed7aa; padding: 8px 12px; border-radius: 8px; }
+
+#day-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; }
+#day-tabs button {
+  flex: 0 0 auto; display: grid; text-align: left; gap: 2px; padding: 8px 14px; font: inherit;
+  background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 10px; cursor: pointer;
+}
+#day-tabs button[aria-selected=true] { background: #eef3ff; border-color: var(--c); }
+#day-tabs small, #day-tabs span { color: var(--muted); font-size: 12px; }
+
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 12px; }
+@media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+#map { height: 640px; border-radius: 12px; border: 1px solid var(--line); position: sticky; top: 12px; }
+
+#timeline { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+.day-head { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.day-head h3 { margin: 0 0 2px; }
+.step { display: grid; grid-template-columns: 28px 92px 1fr; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.step:last-child { border-bottom: 0; }
+.step time { font-variant-numeric: tabular-nums; font-weight: 600; }
+.step.travel { grid-template-columns: 28px 92px 1fr; background: #fafbfc; font-size: 14px; }
+.step.travel::before { content: ""; }
+.step.travel time { font-weight: 400; color: var(--muted); }
+.step.lunch, .step.dinner { background: #fffbeb; }
+.step.nightlife { background: #f5f3ff; }
+.title { font-weight: 600; }
+.num { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 12px; }
+.places { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+.places li { margin: 3px 0; }
+.tag { font-size: 12px; background: #f1f5f9; border-radius: 6px; padding: 1px 6px; margin: 0 4px; }
+.extras { columns: 2; font-size: 14px; }
+
+.pin span {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); color: #fff; font-weight: 700; font-size: 13px;
+}
