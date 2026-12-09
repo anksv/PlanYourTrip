@@ -10,7 +10,9 @@ npm start
 ```
 
 Opens http://localhost:3000 (set `PORT` to change, `NO_OPEN=1` to skip opening the browser). No
-dependencies, Node 18+.
+dependencies to install, Node 18+. The page loads Leaflet (map) from unpkg and the Fraunces and
+Inter fonts from Google Fonts; offline, it falls back to system fonts and shows the plan without
+the map.
 
 ```bash
 npm test
@@ -26,11 +28,16 @@ npm test
 - Pace: relaxed (10:00–18:00, up to 5 sights a day), normal (09:00–19:00, up to 7) or packed
   (08:30–21:00, up to 10)
 
-The form is remembered in the browser for next time.
+The form is remembered in the browser for next time. The switch in the top-right corner turns dark mode on or off;
+until you use it, the page follows your system's light/dark setting. While it plans, a small plane animation shows
+what it's working on.
 
 ## What you get
 
-For every day, a timeline and a map:
+A summary banner (destination, hotel, arrival/departure points, and totals: days, sights, meals,
+time spent getting around), then a tab per day with a timeline next to a map. On the map, sights
+are numbered pins in the day's colour joined by the route, and suggested restaurants are amber dots.
+On a phone, the timeline and map stack.
 
 - **Arrival day**: arrive at the airport/station → transfer to the hotel → check in → sights with
   what time is left.
@@ -41,7 +48,7 @@ For every day, a timeline and a map:
   bars and clubs near the hotel for the evening.
 - **Departure day**: sights until it's time to collect the luggage → transfer to the airport/station,
   arriving 2 h before a flight (20 min before a train).
-- Good sights that didn't fit, listed below.
+- Good sights that didn't fit, as cards below, each with directions from the hotel.
 
 Every travel leg has a **Live directions** link (Google Maps, public transport) for the exact line
 and timetable.
@@ -110,7 +117,9 @@ lib/openingHours.js    Parser for OSM opening_hours
 lib/transport.js       Walk / transit / taxi time estimates and nearest stops
 lib/planner.js         Day windows, clustering, routing (insertion + 2-opt), timeline
 lib/geo.js             Distances, dates and times
-public/                The web page (form, day tabs, timeline, Leaflet map)
+public/index.html      Page structure: hero, 3-step form, result area
+public/style.css       All styling (hero, form cards, timeline, map pins, mobile layout)
+public/app.js          Form handling, calls /api/plan, renders summary, day tabs, timeline and map
 test/                  Unit tests (node:test, no network)
 ```
 
