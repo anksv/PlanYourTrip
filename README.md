@@ -3,20 +3,52 @@
 Plan a city trip day by day: which sights to see, in what order, how to get between them by public
 transport, where to have lunch, and how to get from the airport or station to the hotel and back.
 
-## Run
+**Live:** https://anksv.github.io/PlanYourTrip/ (once GitHub Pages is switched on, see
+[Deploy](#deploy)). It is a static site: the whole planner runs in the browser, so hosting is free
+and there is no server to run.
+
+## Run locally
 
 ```bash
 npm start
 ```
 
-Opens http://localhost:3000 (set `PORT` to change, `NO_OPEN=1` to skip opening the browser). No
-dependencies to install, Node 18+. The page loads Leaflet (map) from unpkg and the Fraunces and
-Inter fonts from Google Fonts; offline, it falls back to system fonts and shows the plan without
-the map.
+Serves the site at http://localhost:3000 exactly as GitHub Pages does, and opens the browser (set
+`PORT` to change, `NO_OPEN=1` to skip opening it). No dependencies to install, Node 18+. The page
+loads Leaflet (map) from unpkg and the Fraunces and Inter fonts from Google Fonts.
 
 ```bash
 npm test
 ```
+
+Plan from the terminal with the same code (map data cached in `data/cache/`):
+
+```bash
+node scripts/plan.js trip.json          # summary; add --json for the full plan
+```
+
+where `trip.json` holds the form's fields, e.g. `{"destination": "Lisbon, Portugal", "hotel":
+"Baixa", "arrivalAt": "2027-05-03T10:30", "departureAt": "2027-05-06T18:00", "prefs": ["famous"]}`.
+
+## Deploy
+
+Every push to `main` runs the tests and publishes the site with GitHub Actions
+(`.github/workflows/pages.yml`): `public/` becomes the site root and `lib/` is copied under `lib/`.
+
+One-time setup on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**. Then
+push, or run the workflow by hand from the Actions tab. The address is
+`https://anksv.github.io/PlanYourTrip/`. A custom domain is optional (Settings → Pages → Custom
+domain).
+
+## Install on a phone
+
+It is an installable web app: open the site and
+
+- **iPhone / iPad (Safari):** Share → *Add to Home Screen*
+- **Android (Chrome):** menu → *Install app* (or the install banner)
+
+It then opens full screen from its own icon. The app works offline, and the last planned trip is
+shown again when you open it (without a connection, the map tiles and new plans need the network).
 
 ## What you enter
 
@@ -28,7 +60,7 @@ npm test
 - Pace: relaxed (10:00–18:00, up to 5 sights a day), normal (09:00–19:00, up to 7) or packed
   (08:30–21:00, up to 10)
 
-The form is remembered in the browser for next time. The switch in the top-right corner turns dark mode on or off;
+The form and the last plan are remembered in the browser for next time. The switch in the top-right corner turns dark mode on or off;
 until you use it, the page follows your system's light/dark setting. While it plans, a small plane animation shows
 what it's working on.
 
@@ -81,37 +113,40 @@ and timetable.
 
 ## Map data
 
-Everything comes from free, public services: OpenStreetMap (Nominatim, Overpass) and Wikidata.
-Answers are cached under `data/cache/` (git-ignored) for 14 days, so the first plan for a city takes
-a minute or two and later ones are instant.
+Everything comes from free, public services, called directly from the visitor's browser:
+OpenStreetMap (Nominatim, Overpass, map tiles) and Wikidata. Each visitor's own connection fetches
+the data, so there is no shared server for the services to rate-limit. Answers are cached in the
+browser (Cache Storage) for 14 days, so the first plan for a city takes a minute or two and later
+ones are instant. Clear the site's data in the browser to re-fetch a city.
 
 The public Overpass servers are often busy and may refuse a network outright (e.g. a shared office
-IP). The app tries several servers in turn. If none work, wait and retry, or point it at your own
-or a commercial instance:
+IP). The app tries several servers in turn. If none work, wait and retry, or use another server
+with the `overpass` URL parameter below.
 
-```bash
-OVERPASS_URL=https://your-overpass/api/interpreter npm start
-```
-
-To re-fetch a city (e.g. after its OSM data improved), delete `data/cache/`.
+These free services are fine for personal and low traffic. For an app with many users, switch to a
+paid provider of tiles and Overpass/geocoding (MapTiler, Stadia, Geoapify and others have free
+tiers).
 
 ## Configuration
 
-All optional, as environment variables to `npm start`:
+All optional. In the browser, as URL parameters:
 
-| Variable | Default | Effect |
+| Parameter | Default | Effect |
 | --- | --- | --- |
-| `PORT` | `3000` | Port of the local server |
-| `NO_OPEN` | unset | Set to `1` to not open the browser |
-| `OVERPASS_URL` | public servers | Overpass endpoint(s), comma-separated, tried in order |
-| `SEARCH_RADIUS_KM` | half the city's size, 5–15 km | How far from the centre sights are searched |
+| `overpass` | public servers | Overpass endpoint(s), comma-separated, tried in order |
+| `radius` | half the city's size, 5–15 km | How far from the centre sights are searched (km) |
+
+e.g. `https://anksv.github.io/PlanYourTrip/?radius=8`. For `npm start`: `PORT`, `NO_OPEN`. For
+`scripts/plan.js`: `OVERPASS_URL` and `SEARCH_RADIUS_KM` (environment variables).
 
 ## Project layout
 
 ```
-server.js              HTTP server: static files + POST /api/plan, GET /api/preferences
+server.js              Local static server, same layout as GitHub Pages (public/ at /, lib/ at /lib/)
+lib/                   The planner: ES modules that run unchanged in the browser and in Node
 lib/trip.js            Request validation and the whole pipeline (geocode → fetch → plan → restaurants)
-lib/osm.js             Nominatim, Overpass and Wikidata clients with the disk cache
+lib/osm.js             Nominatim, Overpass and Wikidata clients, with a pluggable cache
+lib/browserCache.js    That cache in the browser (Cache Storage)
 lib/places.js          OSM element → sight: category, visit length, default hours, score
 lib/openingHours.js    Parser for OSM opening_hours
 lib/transport.js       Walk / transit / taxi time estimates and nearest stops
@@ -119,8 +154,12 @@ lib/planner.js         Day windows, clustering, routing (insertion + 2-opt), tim
 lib/geo.js             Distances, dates and times
 public/index.html      Page structure: hero, 3-step form, result area
 public/style.css       All styling (hero, form cards, timeline, map pins, mobile layout)
-public/app.js          Form handling, calls /api/plan, renders summary, day tabs, timeline and map
+public/app.js          Form handling, runs the planner, renders summary, day tabs, timeline and map
+public/sw.js           Service worker: keeps the site's files for offline use
+public/manifest.webmanifest, public/icons/   Install-as-app name, colours and icons
+scripts/plan.js        Plan from the terminal (scripts/fileCache.js: data/cache/ on disk)
 test/                  Unit tests (node:test, no network)
+.github/workflows/pages.yml   Test and deploy to GitHub Pages
 ```
 
 ## Limits (for now)

@@ -1,4 +1,20 @@
-// PlanYourTrip front end: form -> POST /api/plan -> per-day timeline and map.
+// PlanYourTrip front end: the whole planner runs here in the browser (lib/), so the site is static
+// and can be hosted anywhere, e.g. GitHub Pages.
+//
+// Optional URL parameters: ?overpass=<endpoint>[,<endpoint>...] to use other Overpass servers,
+// ?radius=<km> to change how far from the centre sights are searched.
+
+import { planTrip, InputError } from './lib/trip.js';
+import { configure } from './lib/osm.js';
+import { PREFERENCES } from './lib/places.js';
+import { browserCache } from './lib/browserCache.js';
+
+const params = new URLSearchParams(location.search);
+configure({
+  cache: browserCache() || undefined,
+  overpassUrls: params.get('overpass')?.split(',').map((s) => s.trim()).filter(Boolean),
+});
+const PLAN_OPTIONS = { searchRadiusKm: Number(params.get('radius')) || undefined };
 
 const form = document.getElementById('trip');
 const errorEl = document.getElementById('error');
@@ -7,7 +23,7 @@ const ICONS = { arrive: '🛬', leave: '🛫', hotel: '🏨', depart: '🚪', tr
 const MODE = { walk: '🚶', rail: '🚇', tram: '🚊', bus: '🚌', taxi: '🚕' };
 const COLORS = ['#ff6b4a', '#2563eb', '#0f9d8a', '#a855f7', '#e11d74', '#d97706', '#0891b2'];
 const PREF_ICONS = { famous: '⭐', museums: '🏛️', history: '🏰', hidden: '💎', nature: '🌳', religious: '⛪', markets: '🧺', nightlife: '🍸' };
-const LOADING = ['Finding the best sights…', 'Checking opening hours…', 'Plotting the shortest routes…', 'Picking lunch spots…', 'Almost there…'];
+const LAST_PLAN = 'planyourtrip:lastPlan';
 const STORE = 'planyourtrip:form';
 
 let map;
@@ -24,7 +40,7 @@ const wikiUrl = (w) => {
 // ---------- form ----------
 
 async function initPrefs() {
-  const prefs = await fetch('/api/preferences').then((r) => r.json());
+  const prefs = PREFERENCES;
   const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
   const chosen = new Set(saved.prefs || ['famous', 'museums']);
   document.getElementById('prefs').innerHTML = Object.entries(prefs)
@@ -65,22 +81,20 @@ form.addEventListener('submit', async (e) => {
   errorEl.textContent = '';
   result.hidden = true;
   loading.hidden = false;
-  let tick = 0;
-  loadingText.textContent = LOADING[0];
-  const timer = setInterval(() => {
-    tick += 1;
-    loadingText.textContent = tick < LOADING.length ? LOADING[tick] : 'A new city takes a minute or two the first time…';
-  }, 2500);
+  loadingText.textContent = 'Starting…';
   try {
-    const res = await fetch('/api/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-    const body = await res.json();
-    if (!res.ok) throw new Error(body.error || res.statusText);
-    plan = body;
+    plan = await planTrip(data, {
+      ...PLAN_OPTIONS,
+      onProgress: (message) => { loadingText.textContent = message; },
+    });
+    try { localStorage.setItem(LAST_PLAN, JSON.stringify(plan)); } catch { /* too big or blocked: fine */ }
     renderPlan();
   } catch (err) {
-    errorEl.textContent = err.message;
+    console.error(err);
+    errorEl.textContent = err instanceof InputError
+      ? err.message
+      : `Could not get map data: ${err.message}. Try again in a few minutes.`;
   } finally {
-    clearInterval(timer);
     loading.hidden = true;
     button.disabled = false;
   }
@@ -88,7 +102,7 @@ form.addEventListener('submit', async (e) => {
 
 // ---------- result ----------
 
-function renderPlan() {
+function renderPlan({ scroll = true } = {}) {
   result.hidden = false;
   const count = (kinds) => plan.days.reduce((n, d) => n + d.steps.filter((s) => kinds.includes(s.kind)).length, 0);
   const travel = plan.days.reduce((n, d) => n + d.travelMinutes, 0);
@@ -118,7 +132,7 @@ function renderPlan() {
       .map((p) => `<li class="card"><strong>${esc(p.name)}</strong><span class="muted">${esc(p.category)}</span>${link(p.mapsUrl, 'Directions →')}</li>`).join('')}</ul>`
     : '';
   showDay(0);
-  result.scrollIntoView({ behavior: 'smooth' });
+  if (scroll) result.scrollIntoView({ behavior: 'smooth' });
 }
 
 function legHtml(leg) {
@@ -245,3 +259,14 @@ function fmtDate(iso) {
 }
 
 initPrefs();
+
+// Show the last plan again, so a planned trip opens instantly, even offline.
+try {
+  const saved = JSON.parse(localStorage.getItem(LAST_PLAN) || 'null');
+  if (saved?.days?.length) { plan = saved; renderPlan({ scroll: false }); }
+} catch { /* nothing saved */ }
+
+// Installable app: cache the site for offline use.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => { /* still works online */ });
+}

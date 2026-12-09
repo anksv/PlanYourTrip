@@ -1,6 +1,6 @@
-const test = require('node:test');
-const assert = require('node:assert');
-const { parseOpeningHours, earliestStart, isOpenAt } = require('../lib/openingHours');
+import test from 'node:test';
+import assert from 'node:assert';
+import { parseOpeningHours, earliestStart, isOpenAt } from '../lib/openingHours.js';
 
 const H = (h, m = 0) => h * 60 + m;
 

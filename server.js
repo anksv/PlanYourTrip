@@ -1,55 +1,28 @@
-// Zero-dependency server: serves ./public and the planning API, then opens the browser.
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const { exec } = require('child_process');
-const { planTrip, InputError } = require('./lib/trip');
-const { PREFERENCES } = require('./lib/places');
+// Local preview: serves the static site exactly as GitHub Pages will (public/ at the root, lib/ under
+// /lib/), then opens the browser. All planning runs in the page; this server holds no logic.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { exec } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
-const PUBLIC = path.join(__dirname, 'public');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const MOUNTS = [['/lib/', path.join(ROOT, 'lib')], ['/', path.join(ROOT, 'public')]];
+const TYPES = {
+  '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
+};
 
-function json(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(body));
-}
-
-function readBody(req, limit = 64 * 1024) {
-  return new Promise((resolve, reject) => {
-    let data = '';
-    req.on('data', (c) => {
-      data += c;
-      if (data.length > limit) { reject(new InputError('Request too large')); req.destroy(); }
-    });
-    req.on('end', () => {
-      try { resolve(JSON.parse(data || '{}')); } catch { reject(new InputError('Invalid JSON')); }
-    });
-    req.on('error', reject);
-  });
-}
-
-http.createServer(async (req, res) => {
-  const url = new URL(req.url, 'http://localhost');
-  if (url.pathname === '/api/preferences') return json(res, 200, PREFERENCES);
-  if (url.pathname === '/api/plan' && req.method === 'POST') {
-    try {
-      const started = Date.now();
-      const plan = await planTrip(await readBody(req));
-      console.log(`Planned ${plan.destination.name}: ${plan.days.length} days in ${Date.now() - started} ms`);
-      return json(res, 200, plan);
-    } catch (e) {
-      if (e instanceof InputError) return json(res, 400, { error: e.message });
-      console.error(e);
-      return json(res, 502, { error: `Could not get map data: ${e.message}. Try again in a few minutes, or see "Map data" in the README.` });
-    }
-  }
-  const rel = url.pathname === '/' ? 'index.html' : url.pathname;
-  const file = path.normalize(path.join(PUBLIC, rel));
-  if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
+http.createServer((req, res) => {
+  const { pathname } = new URL(req.url, 'http://localhost');
+  const [prefix, dir] = MOUNTS.find(([p]) => pathname.startsWith(p));
+  const rel = decodeURIComponent(pathname.slice(prefix.length)) || 'index.html';
+  const file = path.normalize(path.join(dir, rel));
+  if (!file.startsWith(dir + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, buf) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream' });
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(buf);
   });
 }).listen(PORT, () => {

@@ -1,0 +1,54 @@
+// Service worker: makes the installed app open offline.
+// - The site's own files: network first (so a new version shows up at once), cache as fallback.
+// - Leaflet and the fonts from their CDNs: cache first (they never change at a given version).
+// - Map data and tiles are not touched here; the planner caches map data itself (lib/browserCache.js).
+
+const SHELL = 'planyourtrip-shell-v1';
+const FILES = [
+  './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
+  'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'lib/browserCache.js', 'lib/geo.js', 'lib/openingHours.js', 'lib/osm.js', 'lib/places.js',
+  'lib/planner.js', 'lib/transport.js', 'lib/trip.js',
+];
+const CDN = ['https://unpkg.com/', 'https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key.startsWith('planyourtrip-shell-') && key !== SHELL) await caches.delete(key);
+    }
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+
+  if (url.origin === self.location.origin) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      try {
+        const fresh = await fetch(request);
+        if (fresh.ok) cache.put(request, fresh.clone());
+        return fresh;
+      } catch {
+        return (await cache.match(request, { ignoreSearch: true })) || (await cache.match('./')) || Response.error();
+      }
+    })());
+  } else if (CDN.some((prefix) => request.url.startsWith(prefix))) {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL);
+      const hit = await cache.match(request);
+      if (hit) return hit;
+      const fresh = await fetch(request);
+      if (fresh.ok || fresh.type === 'opaque') cache.put(request, fresh.clone());
+      return fresh;
+    })());
+  }
+});

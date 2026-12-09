@@ -1,9 +1,9 @@
-const test = require('node:test');
-const assert = require('node:assert');
-const { buildItinerary, simulate, planDays } = require('../lib/planner');
-const { Transport } = require('../lib/transport');
-const { parseOpeningHours } = require('../lib/openingHours');
-const { parseTime } = require('../lib/geo');
+import test from 'node:test';
+import assert from 'node:assert';
+import { buildItinerary, simulate, planDays } from '../lib/planner.js';
+import { Transport } from '../lib/transport.js';
+import { parseOpeningHours } from '../lib/openingHours.js';
+import { parseTime } from '../lib/geo.js';
 
 // A small grid city around (52.5, 13.4) with stations, so legs are transit or walking.
 const stops = [];
