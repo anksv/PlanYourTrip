@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="Plan a city trip day by day: sights in the best order by opening hours, public transport between them, lunch spots, and airport transfers.">
+  <meta name="description" data-i18n-content="ui.description" content="Plan a city trip day by day: sights in the best order by opening hours, public transport between them, lunch spots, and airport transfers.">
   <title>PlanYourTrip</title>
   <!-- Installable app (Add to Home Screen) -->
   <link rel="manifest" href="manifest.webmanifest">
@@ -21,6 +21,8 @@
       try { saved = localStorage.getItem('planyourtrip:theme'); } catch { /* storage blocked */ }
       const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      // Installed app (Home Screen / Android app): no browser bar, so leave room for the status bar.
+      if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.documentElement.classList.add('standalone');
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,80 +38,91 @@
       <path d="M-20 260 C 200 120, 380 300, 600 170 S 980 40, 1220 110" />
       <circle cx="600" cy="170" r="6" /><circle cx="300" cy="215" r="5" /><circle cx="930" cy="80" r="5" />
     </svg>
-    <nav class="brand"><span class="logo">✈︎</span> PlanYourTrip
-      <button type="button" id="theme-toggle" class="theme-toggle" role="switch" aria-checked="false" aria-label="Dark mode">
-        <span class="track"><span class="knob" aria-hidden="true">☀</span></span><span class="label">Light</span>
-      </button>
+    <nav class="brand"><span class="logo">✈︎</span> <span class="brand-name">PlanYourTrip</span>
+      <span class="nav-tools">
+        <button type="button" id="install" class="pill-btn" hidden><span aria-hidden="true">⬇︎</span> <span data-i18n="ui.install">Install app</span></button>
+        <span class="lang-switch" role="group" data-i18n-aria="ui.language" aria-label="Language">
+          <button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="de" lang="de">DE</button>
+        </span>
+        <button type="button" id="theme-toggle" class="theme-toggle" role="switch" aria-checked="false" data-i18n-aria="ui.darkMode" aria-label="Dark mode">
+          <span class="track"><span class="knob" aria-hidden="true">☀</span></span><span class="label">Light</span>
+        </button>
+      </span>
     </nav>
     <div class="hero-copy">
-      <h1>Your days, <em>beautifully</em> planned.</h1>
-      <p>Pick a city and what you love. Get every day mapped out: sights in the best order by opening
+      <h1 data-i18n-html="ui.heroTitle">Your days, <em>beautifully</em> planned.</h1>
+      <p data-i18n="ui.heroText">Pick a city and what you love. Get every day mapped out: sights in the best order by opening
         hours, the metro to take, where to have lunch, and how to get back to the airport on time.</p>
+    </div>
+    <div id="ios-install" class="ios-install" hidden>
+      <span class="logo" aria-hidden="true">✈︎</span>
+      <p data-i18n-html="ui.iosInstall"></p>
+      <button type="button" class="close" data-i18n-aria="ui.close" aria-label="Close">✕</button>
     </div>
   </header>
 
   <main>
     <form id="trip" class="card planner">
       <section class="panel">
-        <h2><span class="step-no">1</span> Where</h2>
-        <label>Destination
-          <span class="field"><span class="field-icon">🌍</span><input name="destination" required placeholder="Lisbon, Portugal" autocomplete="off"></span>
+        <h2><span class="step-no">1</span> <span data-i18n="ui.where">Where</span></h2>
+        <label><span data-i18n="ui.destination">Destination</span>
+          <span class="field"><span class="field-icon">🌍</span><input name="destination" required data-i18n-ph="ui.destinationPh" placeholder="Lisbon, Portugal" autocomplete="off" autocapitalize="words" enterkeyhint="next"></span>
         </label>
-        <label>Hotel <small>name, address, or just the area</small>
-          <span class="field"><span class="field-icon">🏨</span><input name="hotel" required placeholder="Baixa" autocomplete="off"></span>
+        <label><span data-i18n="ui.hotel">Hotel</span> <small data-i18n="ui.hotelHint">name, address, or just the area</small>
+          <span class="field"><span class="field-icon">🏨</span><input name="hotel" required data-i18n-ph="ui.hotelPh" placeholder="Baixa" autocomplete="off" autocapitalize="words" enterkeyhint="next"></span>
         </label>
       </section>
 
       <section class="panel">
-        <h2><span class="step-no">2</span> When</h2>
+        <h2><span class="step-no">2</span> <span data-i18n="ui.when">When</span></h2>
         <div class="row">
-          <label>Arrive
+          <label><span data-i18n="ui.arrive">Arrive</span>
             <input name="arrivalAt" type="datetime-local" required>
           </label>
-          <label>at
+          <label><span data-i18n="ui.at">at</span>
             <select name="arrivalKind">
-              <option value="airport">✈︎ Airport</option>
-              <option value="train">🚆 Train station</option>
-              <option value="bus">🚌 Bus station</option>
+              <option value="airport" data-i18n="ui.airport">✈︎ Airport</option>
+              <option value="train" data-i18n="ui.train">🚆 Train station</option>
+              <option value="bus" data-i18n="ui.bus">🚌 Bus station</option>
             </select>
           </label>
         </div>
-        <label><input name="arrivalPlace" autocomplete="off" placeholder="Which one? (optional, e.g. LIS)"></label>
+        <label><input name="arrivalPlace" autocomplete="off" data-i18n-ph="ui.arrivalPh" placeholder="Which one? (optional, e.g. LIS)" enterkeyhint="next"></label>
         <div class="row">
-          <label>Leave
+          <label><span data-i18n="ui.leave">Leave</span>
             <input name="departureAt" type="datetime-local" required>
           </label>
-          <label>from
+          <label><span data-i18n="ui.from">from</span>
             <select name="departureKind">
-              <option value="airport">✈︎ Airport</option>
-              <option value="train">🚆 Train station</option>
-              <option value="bus">🚌 Bus station</option>
+              <option value="airport" data-i18n="ui.airport">✈︎ Airport</option>
+              <option value="train" data-i18n="ui.train">🚆 Train station</option>
+              <option value="bus" data-i18n="ui.bus">🚌 Bus station</option>
             </select>
           </label>
         </div>
-        <label><input name="departurePlace" autocomplete="off" placeholder="Which one? (optional; blank = same as arrival)"></label>
+        <label><input name="departurePlace" autocomplete="off" data-i18n-ph="ui.departurePh" placeholder="Which one? (optional; blank = same as arrival)" enterkeyhint="done"></label>
         <p class="days-badge" id="days-hint"></p>
       </section>
 
       <section class="panel">
-        <h2><span class="step-no">3</span> Your style</h2>
+        <h2><span class="step-no">3</span> <span data-i18n="ui.style">Your style</span></h2>
         <div id="prefs" class="chips"></div>
-        <div class="pace" role="radiogroup" aria-label="Pace">
-          <label><input type="radio" name="pace" value="relaxed"><span><b>🌿 Relaxed</b><small>10–18 h · ≤5 sights</small></span></label>
-          <label><input type="radio" name="pace" value="normal" checked><span><b>🚶 Normal</b><small>9–19 h · ≤7 sights</small></span></label>
-          <label><input type="radio" name="pace" value="packed"><span><b>⚡ Packed</b><small>8:30–21 h · ≤10</small></span></label>
+        <div class="pace" role="radiogroup" data-i18n-aria="ui.pace" aria-label="Pace">
+          <label><input type="radio" name="pace" value="relaxed"><span><b data-i18n="ui.relaxed">🌿 Relaxed</b><small data-i18n="ui.relaxedHint">10–18 h · ≤5 sights</small></span></label>
+          <label><input type="radio" name="pace" value="normal" checked><span><b data-i18n="ui.normal">🚶 Normal</b><small data-i18n="ui.normalHint">9–19 h · ≤7 sights</small></span></label>
+          <label><input type="radio" name="pace" value="packed"><span><b data-i18n="ui.packed">⚡ Packed</b><small data-i18n="ui.packedHint">8:30–21 h · ≤10</small></span></label>
         </div>
       </section>
 
       <div class="actions">
-        <button type="submit" class="cta"><span>Plan my trip</span> <span aria-hidden="true">→</span></button>
+        <button type="submit" class="cta"><span data-i18n="ui.cta">Plan my trip</span> <span aria-hidden="true">→</span></button>
         <p class="error" id="error" role="alert"></p>
       </div>
     </form>
 
     <div id="loading" class="loading" hidden>
       <div class="flight"><span class="plane">✈︎</span></div>
-      <p id="loading-text">Finding the best sights…</p>
+      <p id="loading-text" data-i18n="ui.loading">Finding the best sights…</p>
     </div>
 
     <section id="result" hidden>
@@ -123,7 +136,7 @@
     </section>
   </main>
 
-  <footer>
+  <footer data-i18n-html="ui.footer">
     Map data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.
     Travel times are estimates; tap "Live directions" on a leg for the exact connection.
   </footer>

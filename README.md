@@ -3,9 +3,12 @@
 Plan a city trip day by day: which sights to see, in what order, how to get between them by public
 transport, where to have lunch, and how to get from the airport or station to the hotel and back.
 
-**Live:** https://anksv.github.io/PlanYourTrip/ (once GitHub Pages is switched on, see
-[Deploy](#deploy)). It is a static site: the whole planner runs in the browser, so hosting is free
-and there is no server to run.
+**Live:** https://anksv.github.io/PlanYourTrip/ (GitHub Pages, see [Deploy](#deploy)). It is a
+static site: the whole planner runs in the browser, so hosting is free and there is no server to run.
+
+It works in any modern browser on a computer, an Android phone or an iPhone, can be installed on the
+phone's home screen like an app, and can be built into real Android and iOS apps. The page is in
+**English and German**.
 
 ## Run locally
 
@@ -21,6 +24,10 @@ loads Leaflet (map) from unpkg and the Fraunces and Inter fonts from Google Font
 npm test
 ```
 
+```bash
+npm run build          # the site in one folder, www/ (what GitHub Pages and the phone apps get)
+```
+
 Plan from the terminal with the same code (map data cached in `data/cache/`):
 
 ```bash
@@ -29,26 +36,76 @@ node scripts/plan.js trip.json          # summary; add --json for the full plan
 
 where `trip.json` holds the form's fields, e.g. `{"destination": "Lisbon, Portugal", "hotel":
 "Baixa", "arrivalAt": "2027-05-03T10:30", "departureAt": "2027-05-06T18:00", "prefs": ["famous"]}`.
+`PLAN_LANG=de` prints the plan in German.
 
 ## Deploy
 
-Every push to `main` runs the tests and publishes the site with GitHub Actions
-(`.github/workflows/pages.yml`): `public/` becomes the site root and `lib/` is copied under `lib/`.
+The site is on **GitHub Pages** at https://anksv.github.io/PlanYourTrip/. Every push to `main` runs
+the tests and publishes it with GitHub Actions (`.github/workflows/pages.yml`), which builds the site
+with `node scripts/build-web.js _site` (`public/` becomes the site root, `lib/` goes under `lib/`).
+A deploy takes about half a minute; the Actions tab shows its progress, and you can also run the
+workflow by hand from there.
 
-One-time setup on GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**. Then
-push, or run the workflow by hand from the Actions tab. The address is
-`https://anksv.github.io/PlanYourTrip/`. A custom domain is optional (Settings → Pages → Custom
-domain).
+Setup, done once already: **Settings → Pages → Build and deployment → Source: GitHub Actions**. Leave
+**Custom domain** empty unless you own a domain (it must be a real one, like `trip.example.com`, with
+a DNS record pointing to GitHub). All paths in the site are relative, so it also works from any other
+static host or a subfolder.
 
-## Install on a phone
+After a deploy, a phone that has the app installed picks up the new version the next time it opens
+the app online.
 
-It is an installable web app: open the site and
+## Phones: browser, home-screen app, store app
 
-- **iPhone / iPad (Safari):** Share → *Add to Home Screen*
-- **Android (Chrome):** menu → *Install app* (or the install banner)
+**In the phone's browser** (Safari, Chrome, Samsung Internet, Firefox) the page has its own phone
+layout: the form is one column with fields big enough to tap (and 16 px text, so the iPhone does not
+zoom in on a field), the *Plan my trip* button stays at the bottom of the screen while you fill in
+the form, the day tabs swipe sideways, and the map sits under the timeline. It keeps clear of the
+iPhone's notch and home bar.
 
-It then opens full screen from its own icon. The app works offline, and the last planned trip is
-shown again when you open it (without a connection, the map tiles and new plans need the network).
+**As an app on the home screen** (no store, no cost). It is a Progressive Web App:
+
+- **Android (Chrome, Edge, Samsung Internet):** tap **Install app** at the top of the page, or menu
+  → *Install app* / *Add to Home screen*.
+- **iPhone / iPad (Safari):** the page shows a hint; tap **Share** → **Add to Home Screen**. (On
+  iOS, only Safari can install it.)
+
+It then opens full screen from its own icon, works offline, and shows the last planned trip again
+when you open it (map tiles and new plans need a connection).
+
+**As an app in the Play Store / App Store** (optional). The same site can be wrapped into native
+apps with [Capacitor](https://capacitorjs.com); `capacitor.config.json` is ready (app id
+`io.github.anksv.planyourtrip`, web folder `www/`). This needs Android Studio for Android, and a Mac
+with Xcode for iOS:
+
+```bash
+npm install --save-dev @capacitor/cli @capacitor/core @capacitor/android @capacitor/ios
+npx cap add android            # once; creates android/
+npx cap add ios                # once; creates ios/
+```
+
+```bash
+npm run app:android            # build www/, copy it into the Android project, open Android Studio
+npm run app:ios                # the same for Xcode
+```
+
+Run it on a phone or emulator from Android Studio / Xcode. Publishing costs a one-time USD 25 for a
+Google Play developer account, and USD 99 a year for the Apple Developer Program. Inside the app the
+install hint and the service worker are switched off, as the app already has its files.
+
+## Languages
+
+The page and the plans are in **English** and **German** (*Deutsch*). The **EN | DE** switch at the
+top changes everything: labels, the form, warnings, and the plan's own texts (steps, weekdays,
+transport, dates). Switching with a plan on screen plans it again in the new language, which takes a
+moment because the map data is cached. The first visit picks German when the phone or browser is
+set to German, otherwise English; after that the choice is remembered.
+
+Place names come from OpenStreetMap: a sight's German name is used in German when OSM has one
+(`name:de`), otherwise its English or local name.
+
+All texts are in `lib/i18n.js`, one list per language. A test checks that every English text has a
+German one with the same placeholders. To add a language, add a list there and a button in
+`public/index.html`.
 
 ## What you enter
 
@@ -60,8 +117,9 @@ shown again when you open it (without a connection, the map tiles and new plans 
 - Pace: relaxed (10:00–18:00, up to 5 sights a day), normal (09:00–19:00, up to 7) or packed
   (08:30–21:00, up to 10)
 
-The form and the last plan are remembered in the browser for next time. The switch in the top-right corner turns dark mode on or off;
-until you use it, the page follows your system's light/dark setting. While it plans, a small plane animation shows
+The form and the last plan are remembered in the browser for next time. In the top-right corner,
+**EN | DE** switches the language and the other switch turns dark mode on or off; until you use it,
+the page follows your system's light/dark setting. While it plans, a small plane animation shows
 what it's working on.
 
 ## What you get
@@ -88,14 +146,16 @@ and timetable.
 ## How the plan is made
 
 1. **Geocoding** the city, hotel and hubs (OpenStreetMap Nominatim).
-2. **Sights** within a radius of the centre from OpenStreetMap (Overpass): museums, galleries,
+2. **Sights** within a radius of the city centre (half the city's size, 5–15 km), plus 5 km around
+   the hotel when it is near or past the edge of that circle, from OpenStreetMap (Overpass): museums, galleries,
    castles and palaces, monuments, historic sites, viewpoints, parks, places of worship, markets,
    zoos. Opening hours come from OSM's `opening_hours` (parsed in `lib/openingHours.js`); when a
    sight has none, a typical default for its kind is used and the page says "check before you go".
 3. **Ranking** (`lib/places.js`): how well-known a sight is comes from Wikidata, by the number of
    Wikipedia languages with an article on it (São Jorge Castle ~50, a parish church ~3). "Famous
-   only" keeps sights with articles in 8+ languages, "Hidden gems" favours the rest, and each
-   chosen interest boosts matching sights.
+   only" keeps sights with articles in 8+ languages (if that leaves fewer than 4 a day, lesser-known
+   ones fill up and the page says so), "Hidden gems" favours the rest, and each chosen interest
+   boosts matching sights.
 4. **Days** (`lib/planner.js`): the best sights are clustered geographically, one cluster per day,
    so each day stays in one part of town; the richest cluster goes to the longest day.
 5. **Routing each day** is a small orienteering / travelling-salesman problem with time windows over
@@ -137,7 +197,7 @@ All optional. In the browser, as URL parameters:
 | `radius` | half the city's size, 5–15 km | How far from the centre sights are searched (km) |
 
 e.g. `https://anksv.github.io/PlanYourTrip/?radius=8`. For `npm start`: `PORT`, `NO_OPEN`. For
-`scripts/plan.js`: `OVERPASS_URL` and `SEARCH_RADIUS_KM` (environment variables).
+`scripts/plan.js`: `OVERPASS_URL`, `SEARCH_RADIUS_KM` and `PLAN_LANG` (environment variables).
 
 ## Project layout
 
@@ -152,12 +212,15 @@ lib/openingHours.js    Parser for OSM opening_hours
 lib/transport.js       Walk / transit / taxi time estimates and nearest stops
 lib/planner.js         Day windows, clustering, routing (insertion + 2-opt), timeline
 lib/geo.js             Distances, dates and times
+lib/i18n.js            English and German texts, language choice
 public/index.html      Page structure: hero, 3-step form, result area
 public/style.css       All styling (hero, form cards, timeline, map pins, mobile layout)
-public/app.js          Form handling, runs the planner, renders summary, day tabs, timeline and map
+public/app.js          Form, language and theme switches, install button, runs the planner, renders the plan and map
 public/sw.js           Service worker: keeps the site's files for offline use
 public/manifest.webmanifest, public/icons/   Install-as-app name, colours and icons
 scripts/plan.js        Plan from the terminal (scripts/fileCache.js: data/cache/ on disk)
+scripts/build-web.js   Assemble the site into one folder (www/ for the apps, _site/ for Pages)
+capacitor.config.json  Android / iOS app settings for Capacitor
 test/                  Unit tests (node:test, no network)
 .github/workflows/pages.yml   Test and deploy to GitHub Pages
 ```

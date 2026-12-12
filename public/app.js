@@ -8,6 +8,7 @@ import { planTrip, InputError } from './lib/trip.js';
 import { configure } from './lib/osm.js';
 import { PREFERENCES } from './lib/places.js';
 import { browserCache } from './lib/browserCache.js';
+import { t, setLanguage, language, pickLanguage, LANGUAGES } from './lib/i18n.js';
 
 const params = new URLSearchParams(location.search);
 configure({
@@ -25,6 +26,7 @@ const COLORS = ['#ff6b4a', '#2563eb', '#0f9d8a', '#a855f7', '#e11d74', '#d97706'
 const PREF_ICONS = { famous: '⭐', museums: '🏛️', history: '🏰', hidden: '💎', nature: '🌳', religious: '⛪', markets: '🧺', nightlife: '🍸' };
 const LAST_PLAN = 'planyourtrip:lastPlan';
 const STORE = 'planyourtrip:form';
+const LANG_KEY = 'planyourtrip:lang';
 
 let map;
 let layer;
@@ -39,13 +41,15 @@ const wikiUrl = (w) => {
 
 // ---------- form ----------
 
-async function initPrefs() {
-  const prefs = PREFERENCES;
-  const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
-  const chosen = new Set(saved.prefs || ['famous', 'museums']);
-  document.getElementById('prefs').innerHTML = Object.entries(prefs)
-    .map(([k, label]) => `<label class="chip"><input type="checkbox" name="prefs" value="${esc(k)}" ${chosen.has(k) ? 'checked' : ''}><span>${PREF_ICONS[k] || ''}</span><span>${esc(label)}</span></label>`)
+function renderPrefs(chosen) {
+  document.getElementById('prefs').innerHTML = Object.keys(PREFERENCES)
+    .map((k) => `<label class="chip"><input type="checkbox" name="prefs" value="${esc(k)}" ${chosen.has(k) ? 'checked' : ''}><span>${PREF_ICONS[k] || ''}</span><span>${esc(t(`pref.${k}`))}</span></label>`)
     .join('');
+}
+
+function initPrefs() {
+  const saved = JSON.parse(localStorage.getItem(STORE) || '{}');
+  renderPrefs(new Set(saved.prefs || ['famous', 'museums']));
   for (const [k, v] of Object.entries(saved)) if (k !== 'prefs' && form.elements[k]) form.elements[k].value = v;
   if (!form.elements.arrivalAt.value) {
     const d = new Date(Date.now() + 14 * 864e5);
@@ -66,14 +70,19 @@ function updateDaysHint() {
   const a = form.elements.arrivalAt.value.slice(0, 10);
   const d = form.elements.departureAt.value.slice(0, 10);
   const days = a && d ? Math.round((Date.parse(d) - Date.parse(a)) / 864e5) + 1 : 0;
-  document.getElementById('days-hint').textContent = days > 0 ? `🗓️ ${days} day${days > 1 ? 's' : ''} · ${days - 1} night${days === 2 ? '' : 's'}` : '';
+  document.getElementById('days-hint').textContent = days > 0 ? t('ui.daysNights', { days, nights: days - 1 }) : '';
 }
 form.addEventListener('input', updateDaysHint);
 
-form.addEventListener('submit', async (e) => {
+form.addEventListener('submit', (e) => {
   e.preventDefault();
   const data = formData();
   localStorage.setItem(STORE, JSON.stringify(data));
+  document.activeElement?.blur?.(); // close the phone keyboard
+  runPlan(data);
+});
+
+async function runPlan(data, { scroll = true, message = t('ui.starting') } = {}) {
   const button = form.querySelector('button[type=submit]');
   const loading = document.getElementById('loading');
   const loadingText = document.getElementById('loading-text');
@@ -81,24 +90,27 @@ form.addEventListener('submit', async (e) => {
   errorEl.textContent = '';
   result.hidden = true;
   loading.hidden = false;
-  loadingText.textContent = 'Starting…';
+  loadingText.textContent = message;
+  loading.scrollIntoView({ behavior: 'smooth', block: 'center' });
   try {
     plan = await planTrip(data, {
       ...PLAN_OPTIONS,
+      lang: language(),
       onProgress: (message) => { loadingText.textContent = message; },
     });
     try { localStorage.setItem(LAST_PLAN, JSON.stringify(plan)); } catch { /* too big or blocked: fine */ }
-    renderPlan();
+    renderPlan({ scroll });
   } catch (err) {
     console.error(err);
     errorEl.textContent = err instanceof InputError
       ? err.message
-      : `Could not get map data: ${err.message}. Try again in a few minutes.`;
+      : t('ui.mapError', { error: err.message });
+    if (plan) result.hidden = false; // keep showing the plan we had
   } finally {
     loading.hidden = true;
     button.disabled = false;
   }
-});
+}
 
 // ---------- result ----------
 
@@ -109,36 +121,36 @@ function renderPlan({ scroll = true } = {}) {
   const stat = (value, label) => `<div class="stat"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
   document.getElementById('summary').innerHTML = `
     <div>
-      <p class="eyebrow">Your trip to</p>
+      <p class="eyebrow">${esc(t('ui.tripTo'))}</p>
       <h2>${esc(plan.destination.name)}</h2>
       <p class="where">🏨 ${esc(plan.hotel.resolvedAs)}<br>✈︎ ${esc(plan.arrival.resolvedAs)}${plan.departure.resolvedAs !== plan.arrival.resolvedAs ? `<br>🛫 ${esc(plan.departure.resolvedAs)}` : ''}</p>
     </div>
     <div class="stats">
-      ${stat(plan.days.length, plan.days.length > 1 ? 'days' : 'day')}
-      ${stat(count(['visit']), 'sights')}
-      ${stat(count(['lunch', 'dinner']), 'meals')}
-      ${stat(`${Math.floor(travel / 60)}h${String(travel % 60).padStart(2, '0')}`, 'getting around')}
+      ${stat(plan.days.length, t('ui.days', { n: plan.days.length }))}
+      ${stat(count(['visit']), t('ui.sights'))}
+      ${stat(count(['lunch', 'dinner']), t('ui.meals'))}
+      ${stat(`${Math.floor(travel / 60)}h${String(travel % 60).padStart(2, '0')}`, t('ui.gettingAround'))}
     </div>
-    ${plan.warnings.length ? `<div style="flex-basis:100%">${plan.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}</div>` : ''}`;
+    ${plan.warnings.length ? `<div class="warnings">${plan.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}</div>` : ''}`;
 
   document.getElementById('day-tabs').innerHTML = plan.days
     .map((d, i) => `<button role="tab" data-day="${i}" style="--c:${COLORS[i % COLORS.length]}">
-        <strong>Day ${i + 1}</strong><span>${esc(d.weekday)}, ${esc(fmtDate(d.date))}</span><small>${esc(d.title)}</small></button>`)
+        <strong>${esc(t('ui.dayN', { n: i + 1 }))}</strong><span>${esc(d.weekday)}, ${esc(fmtDate(d.date))}</span><small>${esc(d.title)}</small></button>`)
     .join('');
   document.querySelectorAll('#day-tabs button').forEach((b) => b.addEventListener('click', () => showDay(Number(b.dataset.day))));
 
   document.getElementById('extras').innerHTML = plan.unplanned.length
-    ? `<h3>Also worth a visit</h3><ul class="extras">${plan.unplanned
-      .map((p) => `<li class="card"><strong>${esc(p.name)}</strong><span class="muted">${esc(p.category)}</span>${link(p.mapsUrl, 'Directions →')}</li>`).join('')}</ul>`
+    ? `<h3>${esc(t('ui.alsoWorth'))}</h3><ul class="extras">${plan.unplanned
+      .map((p) => `<li class="card"><strong>${esc(p.name)}</strong><span class="muted">${esc(p.category)}</span>${link(p.mapsUrl, t('ui.directions'))}</li>`).join('')}</ul>`
     : '';
   showDay(0);
   if (scroll) result.scrollIntoView({ behavior: 'smooth' });
 }
 
 function legHtml(leg) {
-  const note = leg.mode === 'transit' ? 'incl. walking & waiting' : '';
+  const note = leg.mode === 'transit' ? t('ui.inclWalking') : '';
   return `<div class="leg"><span class="mins">~${leg.minutes} min</span> <span>${esc(leg.text)}</span>
-    ${note ? `<span class="muted">${note}</span>` : ''} ${link(leg.mapsUrl, 'Live directions ↗')}</div>`;
+    ${note ? `<span class="muted">${esc(note)}</span>` : ''} ${link(leg.mapsUrl, t('ui.liveDirections'))}</div>`;
 }
 
 function placesHtml(list, emptyText) {
@@ -146,30 +158,30 @@ function placesHtml(list, emptyText) {
   return `<ul class="places">${list.map((r) => `<li>
       <strong>${esc(r.name)}</strong>
       ${r.cuisine ? `<span class="tag">${esc(r.cuisine)}</span>` : ''}
-      <span class="muted">${Math.round(r.km * 1000)} m${r.open ? ' · open then' : ''}</span>
-      <span class="links">${link(r.mapsUrl, 'Map')} ${link(r.website, 'Website')}</span>
+      <span class="muted">${Math.round(r.km * 1000)} m${r.open ? ` · ${esc(t('ui.openThen'))}` : ''}</span>
+      <span class="links">${link(r.mapsUrl, t('ui.map'))} ${link(r.website, t('ui.website'))}</span>
     </li>`).join('')}</ul>`;
 }
 
 function stepHtml(s) {
-  const time = `<time>${esc(s.time)}${s.endTime && s.kind !== 'travel' ? `<small>until ${esc(s.endTime)}</small>` : ''}</time>`;
+  const time = `<time>${esc(s.time)}${s.endTime && s.kind !== 'travel' ? `<small>${esc(t('ui.until', { time: s.endTime }))}</small>` : ''}</time>`;
   if (s.kind === 'travel') {
     return `<li class="step travel"><span class="dot">${MODE[s.leg.kind || s.leg.mode] || '➜'}</span>${time}<div class="body">${legHtml(s.leg)}</div></li>`;
   }
   const dot = s.kind === 'visit' ? s.n : ICONS[s.kind] || '•';
   let body = `<div class="title">${esc(s.title)}`;
   if (s.kind === 'visit') {
-    body += ` <span class="pill">${esc(s.subtitle)}</span>${s.famous ? ' <span class="pill gold">★ Landmark</span>' : ''}`;
+    body += ` <span class="pill">${esc(s.subtitle)}</span>${s.famous ? ` <span class="pill gold">${esc(t('ui.landmark'))}</span>` : ''}`;
   }
   body += '</div>';
   if (s.wait) body += `<div style="margin-top:6px"><span class="pill wait">⏳ ${esc(s.wait)}</span></div>`;
   if (s.kind === 'visit') {
-    body += `<div class="muted" style="margin-top:6px">🕘 ${s.hours ? esc(s.hours) : 'Hours not listed — check before you go'}</div>`;
-    const links = [link(s.website, 'Website ↗'), link(wikiUrl(s.wikipedia), 'Wikipedia ↗')].filter(Boolean).join('');
+    body += `<div class="muted" style="margin-top:6px">🕘 ${esc(s.hours || t('ui.hoursUnknown'))}</div>`;
+    const links = [link(s.website, `${t('ui.website')} ↗`), link(wikiUrl(s.wikipedia), 'Wikipedia ↗')].filter(Boolean).join('');
     if (links) body += `<div class="links">${links}</div>`;
   }
-  if (s.kind === 'lunch' || s.kind === 'dinner') body += placesHtml(s.restaurants, 'No restaurants with details listed nearby — look around on the map.');
-  if (s.kind === 'nightlife') body += placesHtml(s.venues, 'No bars or clubs listed within 1.5 km of the hotel.');
+  if (s.kind === 'lunch' || s.kind === 'dinner') body += placesHtml(s.restaurants, t('ui.noRestaurants'));
+  if (s.kind === 'nightlife') body += placesHtml(s.venues, t('ui.noBars'));
   if (s.note) body += `<div class="muted" style="margin-top:4px">${esc(s.note)}</div>`;
   return `<li class="step ${esc(s.kind)}"><span class="dot">${esc(dot)}</span>${time}<div class="body">${body}</div></li>`;
 }
@@ -178,8 +190,8 @@ function showDay(i) {
   const day = plan.days[i];
   document.querySelectorAll('#day-tabs button').forEach((b) => b.setAttribute('aria-selected', String(Number(b.dataset.day) === i)));
   const sights = day.steps.filter((s) => s.kind === 'visit').length;
-  const header = `<li class="day-head"><h3>Day ${i + 1} · ${esc(day.weekday)}, ${esc(fmtDate(day.date))}</h3>
-    <span class="muted">${day.window ? `<span>🕘 Sightseeing ${esc(day.window)}</span><span>📍 ${sights} sights</span><span>🚇 ~${day.travelMinutes} min getting around</span>` : ''}</span></li>`;
+  const header = `<li class="day-head"><h3>${esc(t('ui.dayN', { n: i + 1 }))} · ${esc(day.weekday)}, ${esc(fmtDate(day.date))}</h3>
+    <span class="muted">${day.window ? `<span>🕘 ${esc(t('ui.sightseeing', { window: day.window }))}</span><span>📍 ${esc(t('ui.sightCount', { n: sights }))}</span><span>🚇 ${esc(t('ui.travelMin', { n: day.travelMinutes }))}</span>` : ''}</span></li>`;
   const timeline = document.getElementById('timeline');
   timeline.style.setProperty('--c', COLORS[i % COLORS.length]);
   timeline.innerHTML = header + day.steps.map(stepHtml).join('');
@@ -236,7 +248,7 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   toggle.setAttribute('aria-checked', String(dark));
   toggle.querySelector('.knob').textContent = dark ? '☾' : '☀';
-  toggle.querySelector('.label').textContent = dark ? 'Dark' : 'Light';
+  toggle.querySelector('.label').textContent = t(dark ? 'ui.dark' : 'ui.light');
 }
 
 toggle.addEventListener('click', () => {
@@ -255,10 +267,47 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
 applyTheme(document.documentElement.dataset.theme || 'light');
 
 function fmtDate(iso) {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(language() === 'de' ? 'de-DE' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
+// ---------- language ----------
+
+function applyLanguage(lang) {
+  setLanguage(lang);
+  const root = document.documentElement;
+  root.lang = language();
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-html]')) el.innerHTML = t(el.dataset.i18nHtml); // our own texts only
+  for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
+  for (const el of document.querySelectorAll('[data-i18n-content]')) el.setAttribute('content', t(el.dataset.i18nContent));
+  for (const b of document.querySelectorAll('.lang-switch button')) {
+    b.setAttribute('aria-pressed', String(b.dataset.lang === language()));
+    b.title = LANGUAGES[b.dataset.lang];
+  }
+  renderPrefs(new Set(formData().prefs));
+  updateDaysHint();
+  applyTheme(root.dataset.theme || 'light');
+  if (plan && !result.hidden) renderPlan({ scroll: false });
+}
+
+for (const b of document.querySelectorAll('.lang-switch button')) {
+  b.addEventListener('click', () => {
+    if (b.dataset.lang === language()) return;
+    try { localStorage.setItem(LANG_KEY, b.dataset.lang); } catch { /* storage blocked */ }
+    applyLanguage(b.dataset.lang);
+    // The plan's own texts (steps, warnings) were written in the old language: plan again. The map
+    // data is cached, so this takes a moment rather than the full minute.
+    const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (plan && plan.lang !== language() && saved) runPlan(saved, { scroll: false, message: t('ui.replanning') });
+  });
+}
+
+let savedLang = null;
+try { savedLang = localStorage.getItem(LANG_KEY); } catch { /* ignore */ }
+setLanguage(savedLang || pickLanguage(navigator.languages || [navigator.language]));
 initPrefs();
+applyLanguage(language());
 
 // Show the last plan again, so a planned trip opens instantly, even offline.
 try {
@@ -266,7 +315,39 @@ try {
   if (saved?.days?.length) { plan = saved; renderPlan({ scroll: false }); }
 } catch { /* nothing saved */ }
 
+// ---------- install as an app ----------
+
+// Android (Chrome, Edge, Samsung Internet) and desktop Chrome: the browser offers its own install
+// dialog; show a button for it. iPhone and iPad have no such dialog, so explain Add to Home Screen.
+const installBtn = document.getElementById('install');
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  installBtn.hidden = false;
+});
+installBtn.addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => null);
+  installPrompt = null;
+  installBtn.hidden = true;
+});
+window.addEventListener('appinstalled', () => { installBtn.hidden = true; });
+
+const IOS_HINT = 'planyourtrip:iosHintClosed';
+const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const iosHint = document.getElementById('ios-install');
+let hintClosed = false;
+try { hintClosed = Boolean(localStorage.getItem(IOS_HINT)); } catch { /* ignore */ }
+if (isIos && !standalone && !hintClosed && !window.Capacitor) iosHint.hidden = false;
+iosHint.querySelector('.close').addEventListener('click', () => {
+  iosHint.hidden = true;
+  try { localStorage.setItem(IOS_HINT, '1'); } catch { /* ignore */ }
+});
+
 // Installable app: cache the site for offline use.
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.Capacitor) {
   navigator.serviceWorker.register('./sw.js').catch(() => { /* still works online */ });
 }

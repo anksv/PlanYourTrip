@@ -3,11 +3,11 @@
 // - Leaflet and the fonts from their CDNs: cache first (they never change at a given version).
 // - Map data and tiles are not touched here; the planner caches map data itself (lib/browserCache.js).
 
-const SHELL = 'planyourtrip-shell-v1';
+const SHELL = 'planyourtrip-shell-v2';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
-  'lib/browserCache.js', 'lib/geo.js', 'lib/openingHours.js', 'lib/osm.js', 'lib/places.js',
+  'lib/browserCache.js', 'lib/geo.js', 'lib/i18n.js', 'lib/openingHours.js', 'lib/osm.js', 'lib/places.js',
   'lib/planner.js', 'lib/transport.js', 'lib/trip.js',
 ];
 const CDN = ['https://unpkg.com/', 'https://fonts.googleapis.com/', 'https://fonts.gstatic.com/'];

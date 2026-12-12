@@ -1,0 +1,102 @@
+// The whole pipeline (lib/trip.js) with the map services stubbed: no network.
+// Scenario from a real report: hotel 18 km from the centre (Whitefield, Bengaluru), "famous only".
+import test from 'node:test';
+import assert from 'node:assert';
+import { planTrip } from '../lib/trip.js';
+
+const CENTRE = { lat: 12.97, lon: 77.59 };
+const HOTEL = { lat: 12.97, lon: 77.759 }; // ~18 km east
+const AIRPORT = { lat: 13.2, lon: 77.71 };
+
+const el = (id, lat, lon, tags) => ({ type: 'node', id, lat, lon, tags });
+// Well-known sights near the centre (many Wikipedia languages), minor ones near the hotel.
+const SIGHTS = [
+  el(1, 12.95, 77.585, { name: 'Botanical Garden', leisure: 'garden', wikidata: 'Q1' }),
+  el(2, 12.998, 77.592, { name: 'City Palace', historic: 'palace', tourism: 'attraction', wikidata: 'Q2' }),
+  el(3, 12.979, 77.591, { name: 'Parliament House', tourism: 'attraction', wikidata: 'Q3' }),
+  el(4, 12.959, 77.574, { name: 'Summer Palace', historic: 'palace', wikidata: 'Q4' }),
+  el(5, 12.975, 77.597, { name: 'Modern Art Gallery', tourism: 'gallery', wikidata: 'Q5' }),
+  el(6, 12.973, 77.596, { name: 'Science Museum', tourism: 'museum', wikidata: 'Q6' }),
+  el(7, 12.97, 77.75, { name: 'Local Temple', amenity: 'place_of_worship', wikidata: 'Q7' }),
+  el(8, 12.972, 77.765, { name: 'Lake Viewpoint', tourism: 'viewpoint' }),
+];
+const SITELINKS = { Q1: 30, Q2: 25, Q3: 22, Q4: 12, Q5: 9, Q6: 15, Q7: 1 };
+const STOPS = [
+  el(100, 12.976, 77.59, { name: 'Central', railway: 'station', station: 'subway' }),
+  el(101, 12.97, 77.755, { name: 'Hotel Metro', railway: 'station', station: 'subway' }),
+  el(102, 12.996, 77.59, { name: 'North', railway: 'station', station: 'subway' }),
+  el(103, 12.952, 77.586, { name: 'South', railway: 'station', station: 'subway' }),
+];
+
+function nominatim(q) {
+  const hit = (name, p, extra = {}) => [{ name, display_name: `${name}, Test`, lat: String(p.lat), lon: String(p.lon), category: 'place', type: 'x', ...extra }];
+  if (/whitefield/i.test(q)) return hit('Whitefield', HOTEL);
+  if (/airport/i.test(q)) return hit('City Airport', AIRPORT);
+  if (/emptytown/i.test(q)) return hit('Emptytown', { lat: 10, lon: 70 }, { boundingbox: ['9.9', '10.1', '69.9', '70.1'] });
+  return hit('Testcity', CENTRE, { boundingbox: ['12.75', '13.2', '77.35', '77.85'] });
+}
+
+function stubFetch(log) {
+  return async (url, init = {}) => {
+    const u = String(url);
+    const json = (v) => new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } });
+    if (u.includes('nominatim')) return json(nominatim(new URL(u).searchParams.get('q')));
+    if (u.includes('wikidata')) {
+      const ids = new URL(u).searchParams.get('ids').split('|');
+      const sitelinks = (n) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`l${i}wiki`, {}]));
+      return json({ entities: Object.fromEntries(ids.map((id) => [id, { sitelinks: sitelinks(SITELINKS[id] || 0) }])) });
+    }
+    const query = decodeURIComponent(String(init.body).replace(/^data=/, ''));
+    log.push(query);
+    if (query.includes('"tourism"')) return json({ elements: SIGHTS });
+    if (query.includes('public_transport')) return json({ elements: STOPS });
+    return json({ elements: [] }); // restaurants
+  };
+}
+
+const TRIP = {
+  destination: 'Testcity', hotel: 'Whitefield', arrivalAt: '2027-03-03T09:00', departureAt: '2027-03-05T20:00',
+  arrivalKind: 'airport', departureKind: 'airport', pace: 'normal',
+};
+
+test('a hotel far from the centre still gets the centre\'s sights, and "famous only" never plans empty days', async (t) => {
+  const log = [];
+  t.mock.method(globalThis, 'fetch', stubFetch(log));
+  const plan = await planTrip({ ...TRIP, prefs: ['famous', 'museums'] });
+
+  const sightsQuery = log.find((q) => q.includes('"tourism"'));
+  assert.ok(sightsQuery.includes('around:15000,12.97000,77.59000'), 'searches the city centre');
+  assert.ok(sightsQuery.includes('around:5000,12.97000,77.75900'), 'and the hotel area');
+
+  const visits = plan.days.flatMap((d) => d.steps.filter((s) => s.kind === 'visit').map((s) => s.title));
+  assert.ok(visits.includes('Botanical Garden') && visits.includes('City Palace'), `centre sights planned: ${visits}`);
+  assert.ok(plan.warnings.some((w) => /well-known sight/.test(w)), 'says that lesser-known places filled up the days');
+});
+
+test('no sights at all gives a clear warning instead of silent empty days', async (t) => {
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const u = String(url);
+    if (u.includes('nominatim') || u.includes('wikidata')) return stubFetch([])(url, init);
+    return new Response(JSON.stringify({ elements: [] }));
+  });
+  const plan = await planTrip({ ...TRIP, destination: 'Emptytown', prefs: [] });
+  assert.ok(plan.warnings.some((w) => /No sights found/.test(w)), plan.warnings.join(' | '));
+});
+
+test('the whole plan comes out in German with lang "de"', async (t) => {
+  t.mock.method(globalThis, 'fetch', stubFetch([]));
+  try {
+    const plan = await planTrip({ ...TRIP, prefs: ['famous', 'museums'] }, { lang: 'de' });
+    assert.strictEqual(plan.lang, 'de');
+    assert.strictEqual(plan.days[0].weekday, 'Mittwoch'); // 2027-03-03
+    assert.strictEqual(plan.days[0].title, 'Anreisetag');
+    const titles = plan.days.flatMap((d) => d.steps.map((s) => s.title));
+    assert.ok(titles.includes('Einchecken / Gepäck abgeben'), titles.join(' | '));
+    assert.ok(plan.warnings.some((w) => /bekannte Orte gefunden/.test(w)), plan.warnings.join(' | '));
+    const legs = plan.days.flatMap((d) => d.steps.filter((s) => s.leg).map((s) => s.leg.text));
+    assert.ok(legs.every((l) => !/^(Walk|Taxi \/ ride-hail|Metro)/.test(l)), legs.join(' | '));
+  } finally {
+    const { setLanguage } = await import('../lib/i18n.js');
+    setLanguage('en');
+  }
+});

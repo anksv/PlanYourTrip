@@ -6,7 +6,10 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "build": "node scripts/build-web.js",
+    "app:android": "npm run build && npx cap sync android && npx cap open android",
+    "app:ios": "npm run build && npx cap sync ios && npx cap open ios"
   },
   "engines": {
     "node": ">=18"

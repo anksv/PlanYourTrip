@@ -1,0 +1,8 @@
+{
+  "appId": "io.github.anksv.planyourtrip",
+  "appName": "PlanYourTrip",
+  "webDir": "www",
+  "backgroundColor": "#0b1f3a",
+  "android": { "allowMixedContent": false },
+  "ios": { "contentInset": "never" }
+}
