@@ -349,5 +349,14 @@ iosHint.querySelector('.close').addEventListener('click', () => {
 
 // Installable app: cache the site for offline use.
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.Capacitor) {
-  navigator.serviceWorker.register('./sw.js').catch(() => { /* still works online */ });
+  // A new version of the site takes over the open page by reloading it once, so old and new files
+  // never run together.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => { /* still works online */ });
 }
